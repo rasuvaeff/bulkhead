@@ -342,6 +342,12 @@ doesn't span machines; use `RedisBulkheadStore` for a pool spread across hosts.
   (`{bulkhead}:`); without it a multi-name call fails with `CROSSSLOT`.
 - `InMemoryBulkheadStore` is single-process only — it does **not** limit the FPM
   pool. Use it for tests and CLI tools.
+- **Slots live only in the store.** If Redis restarts without persistence, fails
+  over before replication, or evicts the key, the calls already running are
+  forgotten and new ones get the full limit on top of them until they end. The
+  same happens in APCu when PHP-FPM restarts or the cache is cleared.
+- `ApcuBulkheadStore` keeps one small entry per bulkhead name and never deletes
+  it. Use a fixed set of names, not one per user or request.
 - `ApcuBulkheadStore` only limits workers on the **same machine**. A pool spread
   across multiple hosts needs `RedisBulkheadStore`. Two sharp edges of the APCu
   spinlock:
