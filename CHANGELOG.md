@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fixed:** the limit is enforced with a Predis client that has `exceptions => false`. The client returns errors, and `PredisScriptRunner` took a returned error for a granted slot (#68).
 - **Fixed:** `PhpRedisScriptRunner` clears the last error of the client before its script. An old error of the application on the same client made the call throw and kept its slot, or lost the result of the callback (#68).
 - **Fixed:** `ApcuBulkheadStore`: a bulkhead named `lock:X` no longer blocks the bulkhead `X` for ever. The key of the internal lock changed, so during a rollout the old and the new code on one host do not see each other's lock for a moment (#68).
+- Documentation: when slots are lost with the store, and that APCu entries of one-off names stay.
 
 ## 1.5.0 — 2026-12-27
 
