@@ -50,6 +50,8 @@ final readonly class PhpRedisScriptRunner implements BulkheadMultiKeyScriptRunne
     {
         $packed = [...$keys, ...$args];
         $numKeys = count($keys);
+        // phpredis keeps the last error of any command until it is cleared
+        $this->client->clearLastError();
 
         /** @var mixed $reply */
         $reply = $this->client->evalsha(sha1($script), $packed, $numKeys);

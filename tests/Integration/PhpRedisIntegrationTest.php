@@ -55,6 +55,23 @@ final class PhpRedisIntegrationTest
         Assert::same($counts, ['busy' => 1, 'stale' => 0, 'missing' => 0]);
     }
 
+    public function anOldErrorOfTheApplicationIsNotTakenForOurs(): void
+    {
+        if (!isset($this->store)) {
+            return;
+        }
+
+        $this->client->set('text', 'abc');
+        $this->client->incr('text');
+        Assert::true($this->client->getLastError() !== null);
+
+        Assert::true($this->store->tryAcquire(self::NAME, 2, Duration::seconds(30)) !== null);
+
+        $this->client->evalsha(sha1('never loaded'));
+        Assert::true($this->store->tryAcquire(self::NAME, 2, Duration::seconds(30)) !== null);
+        Assert::same($this->store->activeCount(self::NAME), 2);
+    }
+
     public function acquiresUpToMaxThenReturnsNull(): void
     {
         if (!isset($this->store)) {

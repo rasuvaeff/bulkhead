@@ -114,6 +114,20 @@ final class ApcuBulkheadIntegrationTest
         Assert::false(apcu_exists('slotspx:'));
     }
 
+    public function aNameThatLooksLikeALockDoesNotBlockAnother(): void
+    {
+        if ($this->store === null) {
+            return;
+        }
+
+        $store = new ApcuBulkheadStore('px:', lockMaxAttempts: 1, lockRetryMicros: 1);
+        $token = $store->tryAcquire('lock:orders', 5, Duration::seconds(30));
+        Assert::true($token !== null);
+        $store->release('lock:orders', $token);
+
+        Assert::true($store->tryAcquire('orders', 5, Duration::seconds(30)) !== null);
+    }
+
     public function acquireReturnsNullWhenTheInternalLockIsHeld(): void
     {
         if ($this->store === null) {
@@ -121,7 +135,7 @@ final class ApcuBulkheadIntegrationTest
         }
 
         $store = new ApcuBulkheadStore('px:', lockMaxAttempts: 3, lockRetryMicros: 50_000);
-        apcu_add('px:lock:held', true, 60);
+        apcu_add('px:lock#held', true, 60);
 
         $startedAt = hrtime(as_number: true);
         $token = $store->tryAcquire('held', 5, Duration::seconds(30));
@@ -142,9 +156,9 @@ final class ApcuBulkheadIntegrationTest
         $token = $store->tryAcquire('held', 5, Duration::seconds(30));
         Assert::true($token !== null);
 
-        apcu_add('px:lock:held', true, 60);
+        apcu_add('px:lock#held', true, 60);
         $store->release('held', $token);
-        apcu_delete('px:lock:held');
+        apcu_delete('px:lock#held');
 
         Assert::same($store->activeCount('held'), 1);
     }

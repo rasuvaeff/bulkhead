@@ -6,6 +6,7 @@ namespace Rasuvaeff\Bulkhead\Tests;
 
 use Predis\ClientInterface;
 use Predis\Command\RawCommand;
+use Predis\Response\Error;
 use Predis\Response\ServerException;
 use Rasuvaeff\Bulkhead\Redis\PredisScriptRunner;
 use Rasuvaeff\Understudy\Arg;
@@ -59,6 +60,39 @@ final class PredisScriptRunnerTest
         $runner->run('return 1', 'bulkhead:svc', []);
     }
 
+    public function aReturnedNoscriptErrorFallsBackToEval(): void
+    {
+        $client = $this->client(reply: 1, evalshaReply: new Error('NOSCRIPT No matching script. Please use EVAL.'));
+
+        Assert::same((new PredisScriptRunner($client))->run('return 1', 'k', [2]), 1);
+        Assert::same($this->executedCommands($client), [
+            ['EVALSHA', [sha1('return 1'), 1, 'k', 2]],
+            ['EVAL', ['return 1', 1, 'k', 2]],
+        ]);
+    }
+
+    /**
+     * A client with `exceptions => false` returns the error. Cast to int it
+     * is 1: "slot taken".
+     */
+    public function aReturnedErrorIsThrown(): void
+    {
+        $runner = new PredisScriptRunner($this->client(reply: 1, evalshaReply: new Error('WRONGTYPE wrong kind of value')));
+
+        Expect::exception(ServerException::class)->withMessage('WRONGTYPE wrong kind of value');
+
+        $runner->run('return 1', 'k', []);
+    }
+
+    public function anErrorReturnedByEvalIsThrownFromRunMany(): void
+    {
+        $runner = new PredisScriptRunner($this->client(reply: new Error('ERR boom'), evalshaReply: new Error('NOSCRIPT No matching script')));
+
+        Expect::exception(ServerException::class)->withMessage('ERR boom');
+
+        $runner->runMany('return {}', ['k'], []);
+    }
+
     public function castsScriptReplyToInt(): void
     {
         $client = $this->client(reply: '3');
@@ -110,7 +144,7 @@ final class PredisScriptRunnerTest
         Assert::same($runner->runMany('return 3', ['k'], []), []);
     }
 
-    private function client(mixed $reply, ?string $evalshaError = null): ClientInterface
+    private function client(mixed $reply, ?string $evalshaError = null, ?Error $evalshaReply = null): ClientInterface
     {
         $client = Understudy::for(ClientInterface::class);
         when(fn() => $client->createCommand(Arg::any(), Arg::any()))
@@ -119,7 +153,7 @@ final class PredisScriptRunnerTest
         $eval = fn() => $client->executeCommand(Arg::which('getId', 'EVAL'));
 
         if ($evalshaError === null) {
-            when($evalsha)->returns($reply);
+            when($evalsha)->returns($evalshaReply ?? $reply);
         } else {
             when($evalsha)->throws(new ServerException($evalshaError));
         }

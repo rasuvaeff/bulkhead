@@ -184,6 +184,7 @@ final readonly class ApcuBulkheadStore implements BatchBulkheadStore
 
     private function lockKey(string $name): string
     {
-        return $this->keyPrefix . 'lock:' . $name;
+        // a name cannot contain '#', so no bulkhead keeps its slots under this key
+        return $this->keyPrefix . 'lock#' . $name;
     }
 }
